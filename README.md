@@ -45,6 +45,7 @@ A small but complete ticket booking app for concerts, sports and theatre events.
 | Bookings     | Confirmation page and a list of your bookings, with a price snapshot taken at purchase time                                                      |
 | Users        | A header switcher acts as Alice, Bob or Carol (sent as an `x-user-id` header). Open two tabs as different users to see seat conflicts            |
 | UI states    | Skeleton loading, error and empty states on every screen                                                                                         |
+| Admin        | Extra, demo only (no login): a form at `/admin/events/new` that creates a full event with tiers, sections and seats. See [5.4](#54-admin-create-an-event) |
 
 ---
 
@@ -77,6 +78,8 @@ yarn dev                                     # app on http://localhost:5173
 ```
 
 Open **http://localhost:5173**. You should see four events. Done.
+
+Extra: the admin page for creating your own event is at **http://localhost:5173/admin/events/new** (no login, demo only; see [5.4](#54-admin-create-an-event)).
 
 If something fails, see [Troubleshooting](#13-troubleshooting).
 
@@ -246,7 +249,7 @@ frontend/src/
     feedback/     StateMessage, QueryError, Skeleton, toast/
     layout/       app shell: AppLayout, AppHeader, MainNav, UserSwitcher, AppFooter
   features/     one folder per screen (see below): events, event, checkout, results,
-                bookings, demo, not-found
+                bookings, admin (create event), demo, not-found
   domain/       business rules with no UI: availability levels, hold length, venue geometry
   hooks/        shared hooks (useCountdown)
   lib/          pure helpers: cn, format/ (money, dates)
@@ -270,7 +273,7 @@ features/<feature>/
 
 Only containers talk to the API hooks and the selection store; components stay easy to reuse and read.
 
-Routes: `/` events, `/events/:id` seat map (`?section=` opens one section), `/events/:id/checkout`, `/events/:id/payment-failed`, `/events/:id/hold-expired`, `/bookings`, `/bookings/:id`.
+Routes: `/` events, `/events/:id` seat map (`?section=` opens one section), `/events/:id/checkout`, `/events/:id/payment-failed`, `/events/:id/hold-expired`, `/bookings`, `/bookings/:id`, and the demo-only admin route `/admin/events/new` (form in `features/admin`, linked from the footer).
 
 ---
 
@@ -293,6 +296,7 @@ Routes: `/` events, `/events/:id` seat map (`?section=` opens one section), `/ev
 | Click **Pay** twice quickly                                                            | One booking only (idempotency key)                                                                                                |
 | Open **Jazz Under the Himalayas**                                                      | Sold-out state                                                                                                                    |
 | Stop the backend and reload                                                            | "Cannot reach the server" with a Try again button                                                                                 |
+| Open `/admin/events/new` (footer link), fill the form and click **Create event**       | You land on the new event's seat map; it also appears on the home page, and its seats can be held and paid                         |
 
 ### 5.3 Who is the user?
 
@@ -313,6 +317,8 @@ Open **http://localhost:5173/admin/events/new** (also linked from the page foote
 
 Seats, section map positions (ring radii and angles) and ids are generated with the same conventions as the seed, in one transaction, and every seat starts `AVAILABLE`. The new event appears on the home page straight away and can be held and paid like any other.
 
+The page needs the real backend (`VITE_API_MODE=http`, the default); in `mock` mode it shows an error instead of creating the event.
+
 No new columns were added. Ideas for a fuller event model (description, banner image, doors time, time zone, DRAFT/PUBLISHED status, sale window, per-tier descriptions, audit fields) are listed as comments in `backend/prisma/schema.prisma` and `backend/src/services/admin.ts`.
 
 ---
@@ -326,13 +332,14 @@ cd backend
 yarn test
 ```
 
-What is covered (19 tests):
+What is covered (28 tests):
 
 - **Concurrency:** 25 users racing for one seat produce exactly one winner; overlapping multi-seat requests in opposite order produce one winner, no partial holds and no deadlock; a losing request holds nothing
 - **Holds:** server-side pricing, per-user seat status, expired holds can be taken by others, release is idempotent, one active hold per user per event
 - **Payment:** success books seats with a price snapshot; the same idempotency key (even 3 concurrent calls) makes one booking; failed payment frees the seats; paying after expiry returns 410
 - **Database safety net:** impossible seat states and a seat in two bookings are rejected by Postgres itself
 - **HTTP contract:** error format, status codes and the hold-to-pay flow over real HTTP
+- **Admin create event:** flat and stadium events are created with the right seats, ids and map shapes; invalid input returns 400; a duplicate id returns 409; a created event can be held and paid
 
 Frontend: `yarn build` runs the TypeScript check; `yarn lint` lints.
 
@@ -356,12 +363,12 @@ Frontend: `yarn build` runs the TypeScript check; `yarn lint` lints.
 │   │   ├── index.ts          starts the server
 │   │   ├── app.ts            Express app, health check, middleware wiring
 │   │   ├── routes.ts         HTTP layer: validation (zod), error envelope
-│   │   ├── services/         catalog.ts, holds.ts (the locking), bookings.ts, payment.ts
+│   │   ├── services/         catalog.ts, holds.ts (the locking), bookings.ts, payment.ts, admin.ts (create event)
 │   │   ├── sql.ts            "now" taken from the database clock
 │   │   ├── config.ts         env settings
 │   │   ├── errors.ts         AppError
 │   │   └── types.ts          API response types (copy of the frontend contract)
-│   └── tests/                vitest: concurrency, booking, http
+│   └── tests/                vitest: concurrency, booking, http, admin
 └── frontend/                 React app; layout and conventions in section 4.4
 ```
 
@@ -428,6 +435,26 @@ curl -X POST localhost:4000/api/events/rock/hold/pay \
   -H 'content-type: application/json' -H 'x-user-id: alice' \
   -d '{"idempotencyKey":"my-first-payment"}'
 ```
+
+**Create an event** (demo only, no `x-user-id` and no auth needed):
+
+```bash
+curl -X POST localhost:4000/api/admin/events \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "Pokhara Lakeside Jam",
+    "venue": "Lakeside Arena, Pokhara",
+    "startsAt": "2027-03-20T13:45:00.000Z",
+    "category": "CONCERT",
+    "layout": "FLAT",
+    "tiers": [
+      { "name": "VIP", "priceCents": 8000, "seats": 20 },
+      { "name": "General Admission", "priceCents": 1500, "seats": 100, "code": "GA" }
+    ]
+  }'
+```
+
+For `STADIUM` and `AUDITORIUM`, give each tier `sections` (`{ "name", "rows", "seatsPerRow" }`) instead of `seats`. The response is the new event in the same shape as `GET /events/:eventId`.
 
 Seat ids are readable: event `rock`, tier `rock-vip`, FLAT section `rock-vip:ALL`, seat `rock-vip:1`; sectioned seats look like `cup-lb:LN:A1`. List them with `GET /events/:eventId` and `.../seats`.
 
