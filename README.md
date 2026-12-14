@@ -238,14 +238,37 @@ Optional: `VITE_API_BASE_URL` overrides the API base (default `/api`), for examp
 
 ```text
 frontend/src/
+  app/          entry wiring: router.tsx (all routes), queryClient.ts, AppProviders.tsx
   api/          contract (types.ts), HTTP client, in-browser mock, React Query hooks
-  components/   ui/ (Button, Toast, Skeleton, QueryError...) and layout/ (header, user switcher)
-  features/     one folder per screen: events, event (seat map), checkout, results, bookings, demo
-  lib/          pure helpers: money, dates, availability levels, venue geometry, countdown
+  components/   shared, reusable blocks
+    ui/           generic primitives: Button, Card, Icon, PageContainer, BackLink, BottomSheet...
+    domain/       ticketing blocks: PriceTag, TotalRow, TierLineHeader, SeatTag, LevelBadge...
+    feedback/     StateMessage, QueryError, Skeleton, toast/
+    layout/       app shell: AppLayout, AppHeader, MainNav, UserSwitcher, AppFooter
+  features/     one folder per screen (see below): events, event, checkout, results,
+                bookings, demo, not-found
+  domain/       business rules with no UI: availability levels, hold length, venue geometry
+  hooks/        shared hooks (useCountdown)
+  lib/          pure helpers: cn, format/ (money, dates)
   state/        the seat selection store
-  routes.tsx    all routes
   index.css     design tokens (Apple blue, white canvas) via Tailwind v4 @theme
 ```
+
+Imports use the `@/` alias for `src/` (set in `tsconfig.app.json` and `vite.config.ts`), e.g. `import { Button } from '@/components/ui/Button.tsx'`.
+
+Each feature follows the same **page → container → component** pattern:
+
+```text
+features/<feature>/
+  pages/        route entry: reads URL params, renders one container
+  containers/   fetches data, owns state and actions, picks loading / error / empty states
+  components/   presentational: props in, markup out, no data fetching
+  hooks/        behaviour a container needs (e.g. useHoldSeats, useCheckoutSession)
+  utils/        pure helpers (e.g. groupHoldItems)
+  index.ts      public API: what routes may import
+```
+
+Only containers talk to the API hooks and the selection store; components stay easy to reuse and read.
 
 Routes: `/` events, `/events/:id` seat map (`?section=` opens one section), `/events/:id/checkout`, `/events/:id/payment-failed`, `/events/:id/hold-expired`, `/bookings`, `/bookings/:id`.
 
@@ -322,7 +345,7 @@ Frontend: `yarn build` runs the TypeScript check; `yarn lint` lints.
 │   │   ├── errors.ts         AppError
 │   │   └── types.ts          API response types (copy of the frontend contract)
 │   └── tests/                vitest: concurrency, booking, http
-└── frontend/                 see section 4.4
+└── frontend/                 React app; layout and conventions in section 4.4
 ```
 
 Layering in the backend: **routes** (HTTP only) call **services** (business rules and SQL) which use **Prisma** / raw SQL. Routes never contain business logic.
