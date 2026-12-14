@@ -1,5 +1,9 @@
 # Ticketly: seat-based ticket booking
 
+## Demo
+
+[Watch the demo walkthrough on Loom](https://www.loom.com/share/55e76534d52d400ca2989106847ed36a)
+
 A small but complete ticket booking app for concerts, sports and theatre events. Users pick exact seats on a venue map, the seats are **held for 3 minutes** while they pay, and the system guarantees that **one seat can never be sold twice**, even when many people click the same seat at the same moment.
 
 - **Frontend:** React + TypeScript (Vite), Apple-style light UI
@@ -180,17 +184,17 @@ curl http://localhost:4000/api/events | head -c 300
 
 ### 3.7 Backend scripts
 
-| Script             | What it does                                                               |
-| ------------------ | -------------------------------------------------------------------------- |
-| `yarn dev`         | Start the API with auto-restart                                            |
-| `yarn start`       | Start the API once                                                         |
-| `yarn typecheck`   | TypeScript check, no output files                                          |
-| `yarn test`        | Run the test suite (needs Postgres, see [section 6](#6-running-the-tests)) |
+| Script             | What it does                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `yarn dev`         | Start the API with auto-restart                                                                               |
+| `yarn start`       | Start the API once                                                                                            |
+| `yarn typecheck`   | TypeScript check, no output files                                                                             |
+| `yarn test`        | Run the test suite (needs Postgres, see [section 6](#6-running-the-tests))                                    |
 | `yarn demo:race`   | Live demo of the race conditions and how they are prevented ([section 9](#9-how-double-booking-is-prevented)) |
-| `yarn db:migrate`  | Create/apply a migration while developing the schema                       |
-| `yarn db:generate` | Regenerate the Prisma client                                               |
-| `yarn db:seed`     | Reset and load demo data                                                   |
-| `yarn db:studio`   | Browse the database in a web UI                                            |
+| `yarn db:migrate`  | Create/apply a migration while developing the schema                                                          |
+| `yarn db:generate` | Regenerate the Prisma client                                                                                  |
+| `yarn db:seed`     | Reset and load demo data                                                                                      |
+| `yarn db:studio`   | Browse the database in a web UI                                                                               |
 
 ---
 
@@ -428,7 +432,7 @@ The same guarantees are asserted automatically by `yarn test` (`tests/concurrenc
 The tempting implementation checks in application code and then writes:
 
 ```ts
-const seat = await db.seat.findUnique({ where: { id } });   // 1. READ    "is it free?"
+const seat = await db.seat.findUnique({ where: { id } }); // 1. READ    "is it free?"
 if (seat.status !== "AVAILABLE") return conflict();
 await db.seat.update({ where: { id }, data: { heldBy: me } }); // 2. WRITE   "take it"
 ```
@@ -493,17 +497,17 @@ It only books seats **I still hold and whose hold has not expired**. If my 3 min
 
 ### 9.4 Every race we considered
 
-| Race | What prevents the bad outcome | Proved by |
-| ---- | ----------------------------- | --------- |
-| N users click the same seat | One conditional `UPDATE`; row lock serialises them; losers get 409 | `concurrency.test.ts` (25 users), demo scenario 1 |
-| Overlapping groups, opposite order (deadlock) | `SELECT ... ORDER BY id FOR UPDATE` locks in one global order | `concurrency.test.ts`, demo scenario 2 |
-| Part of a group is gone | All-or-nothing: rollback, nothing held, 409 lists the lost seats | `concurrency.test.ts` |
-| Same user holds twice at once | Advisory lock on (user, event) plus a live-hold check; the second gets `HOLD_EXISTS` | `concurrency.test.ts` |
-| Hold expired, a second user takes the seat | Lazy expiry: expired = free, so the second user wins cleanly | `booking.test.ts` |
-| Hold expired, the first user then pays | Pay requires `holdExpiresAt > now()` and `heldBy = me`; matches 0 rows -> 410, nothing booked | `booking.test.ts` |
-| Double click or network retry on Pay | `(userId, idempotencyKey)` is unique; replays return the first booking; advisory lock plus a unique-violation fallback cover concurrent replays | `booking.test.ts`, demo scenario 3 |
-| Payment fails | Seats are released in the same request, no booking is written | `booking.test.ts` |
-| A bug in future code | Database safety nets below | `booking.test.ts` |
+| Race                                          | What prevents the bad outcome                                                                                                                   | Proved by                                         |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| N users click the same seat                   | One conditional `UPDATE`; row lock serialises them; losers get 409                                                                              | `concurrency.test.ts` (25 users), demo scenario 1 |
+| Overlapping groups, opposite order (deadlock) | `SELECT ... ORDER BY id FOR UPDATE` locks in one global order                                                                                   | `concurrency.test.ts`, demo scenario 2            |
+| Part of a group is gone                       | All-or-nothing: rollback, nothing held, 409 lists the lost seats                                                                                | `concurrency.test.ts`                             |
+| Same user holds twice at once                 | Advisory lock on (user, event) plus a live-hold check; the second gets `HOLD_EXISTS`                                                            | `concurrency.test.ts`                             |
+| Hold expired, a second user takes the seat    | Lazy expiry: expired = free, so the second user wins cleanly                                                                                    | `booking.test.ts`                                 |
+| Hold expired, the first user then pays        | Pay requires `holdExpiresAt > now()` and `heldBy = me`; matches 0 rows -> 410, nothing booked                                                   | `booking.test.ts`                                 |
+| Double click or network retry on Pay          | `(userId, idempotencyKey)` is unique; replays return the first booking; advisory lock plus a unique-violation fallback cover concurrent replays | `booking.test.ts`, demo scenario 3                |
+| Payment fails                                 | Seats are released in the same request, no booking is written                                                                                   | `booking.test.ts`                                 |
+| A bug in future code                          | Database safety nets below                                                                                                                      | `booking.test.ts`                                 |
 
 ### 9.5 Safety nets in the database
 

@@ -1,21 +1,26 @@
 import { motion } from 'motion/react'
-import { MOCK_USERS, setCurrentUserId, useCurrentUser } from '../../api/session.ts'
-import { cn } from '../../lib/cn.ts'
+import type { MockUser } from '@/api/session.ts'
+import { cn } from '@/lib/cn.ts'
+
+interface Props {
+  users: MockUser[]
+  currentId: string
+  onSelect: (id: string) => void
+}
 
 /** Segmented control to act as another mock user (no auth). The thumb glides between users. */
-export function UserSwitcher() {
-  const current = useCurrentUser()
+export function UserSwitcher({ users, currentId, onSelect }: Props) {
   return (
     <div role="radiogroup" aria-label="Act as user" className="relative flex rounded-full bg-black/[0.06] p-0.5">
-      {MOCK_USERS.map((u) => {
-        const active = u.id === current.id
+      {users.map((u) => {
+        const active = u.id === currentId
         return (
           <button
             key={u.id}
             role="radio"
             aria-checked={active}
             title={`Act as ${u.name}`}
-            onClick={() => setCurrentUserId(u.id)}
+            onClick={() => onSelect(u.id)}
             className="relative flex h-8 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3"
           >
             {active && (

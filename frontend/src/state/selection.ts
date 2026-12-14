@@ -67,3 +67,6 @@ export function useSelection(eventId: string) {
   const totalCents = useMemo(() => seats.reduce((a, s) => a + s.priceCents, 0), [seats])
   return { seats, ids, totalCents, ...actions }
 }
+
+/** What `useSelection(eventId)` returns: the seats plus the actions that change them. */
+export type SeatSelection = ReturnType<typeof useSelection>

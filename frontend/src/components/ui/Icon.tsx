@@ -1,5 +1,4 @@
-import type { EventCategory } from '../../api/types.ts'
-
+/** Feather-style 24px stroke icons. Add a name here to make it available app-wide. */
 const PATHS = {
   pin: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></>,
   clock: <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>,
@@ -26,10 +25,4 @@ export function Icon({ name, className = 'h-4 w-4', strokeWidth = 2 }: { name: I
       {PATHS[name]}
     </svg>
   )
-}
-
-export const CATEGORY_ICON: Record<EventCategory, IconName> = {
-  CONCERT: 'music',
-  SPORTS: 'trophy',
-  THEATRE: 'mic',
 }

@@ -1,6 +1,6 @@
 import { motion, type HTMLMotionProps } from 'motion/react'
 import { Link, type LinkProps } from 'react-router-dom'
-import { cn } from '../../lib/cn.ts'
+import { cn } from '@/lib/cn.ts'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'md' | 'lg'
@@ -16,6 +16,8 @@ const variants: Record<Variant, string> = {
 const sizes: Record<Size, string> = { md: 'h-10 px-5 text-[15px]', lg: 'h-12 px-7 text-[17px]' }
 const style = (v: Variant, s: Size, extra?: string) => cn(base, variants[v], sizes[s], extra)
 
+const PRESS = { type: 'spring', stiffness: 500, damping: 30 } as const
+
 interface Common {
   variant?: Variant
   size?: Size
@@ -23,12 +25,12 @@ interface Common {
 
 /** Pill button with Apple-style press feedback. */
 export function Button({ variant = 'primary', size = 'md', className, ...props }: Common & HTMLMotionProps<'button'>) {
-  return <motion.button whileTap={{ scale: 0.97 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} className={style(variant, size, className)} {...props} />
+  return <motion.button whileTap={{ scale: 0.97 }} transition={PRESS} className={style(variant, size, className)} {...props} />
 }
 
 export function LinkButton({ variant = 'primary', size = 'md', className, ...props }: Common & LinkProps) {
   return (
-    <motion.span whileTap={{ scale: 0.97 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }} className="inline-flex">
+    <motion.span whileTap={{ scale: 0.97 }} transition={PRESS} className="inline-flex">
       <Link className={style(variant, size, className)} {...props} />
     </motion.span>
   )
