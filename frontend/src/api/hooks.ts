@@ -8,7 +8,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client.ts'
 import { useCurrentUser } from './session.ts'
-import type { CreateHoldRequest, PayRequest } from './types.ts'
+import type { CreateEventRequest, CreateHoldRequest, PayRequest } from './types.ts'
 
 export const POLL_MS = { events: 15_000, event: 5_000, seats: 4_000 } as const
 
@@ -121,6 +121,18 @@ export function useBookings() {
 export function useBooking(bookingId: string) {
   const user = useCurrentUser()
   return useQuery({ queryKey: queryKeys.booking(user.id, bookingId), queryFn: () => api.getBooking(bookingId) })
+}
+
+/** Admin (demo, no auth): create an event, then refresh the events list so it shows up on the home page. */
+export function useCreateEvent() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (req: CreateEventRequest) => api.createEvent(req),
+    onSuccess: (event) => {
+      qc.setQueryData(queryKeys.event(event.id), event)
+      return qc.invalidateQueries({ queryKey: queryKeys.events })
+    },
+  })
 }
 
 export const newIdempotencyKey = () => crypto.randomUUID()

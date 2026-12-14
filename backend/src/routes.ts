@@ -1,6 +1,7 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { AppError } from "./errors.js";
+import * as admin from "./services/admin.js";
 import * as bookings from "./services/bookings.js";
 import * as catalog from "./services/catalog.js";
 import * as holds from "./services/holds.js";
@@ -54,6 +55,11 @@ export function apiRouter(): Router {
   r.post("/events/:eventId/hold/pay", async (req, res) => {
     const body = parse(payBody, req.body);
     res.status(201).json(await bookings.payHold(userId(req), req.params.eventId, body.idempotencyKey, { simulateFailure: body.simulateFailure }));
+  });
+
+  // Demo only: no auth on this route (see services/admin.ts).
+  r.post("/admin/events", async (req, res) => {
+    res.status(201).json(await admin.createEvent(parse(admin.createEventBody, req.body)));
   });
 
   r.get("/bookings", async (req, res) => void res.json(await bookings.listBookings(userId(req))));

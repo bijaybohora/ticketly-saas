@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router-dom";
 import { AppLayout } from "@/components/layout";
+import { CreateEventPage } from "@/features/admin";
 import { BookingDetailPage, BookingsPage } from "@/features/bookings";
 import { CheckoutPage } from "@/features/checkout";
 import { EventPage } from "@/features/event";
@@ -21,6 +22,8 @@ export const router = createBrowserRouter([
       { path: "/events/:eventId/hold-expired", element: <HoldExpiredPage /> },
       { path: "/bookings", element: <BookingsPage /> },
       { path: "/bookings/:bookingId", element: <BookingDetailPage /> },
+      // Demo only: no login. See backend/src/services/admin.ts.
+      { path: "/admin/events/new", element: <CreateEventPage /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

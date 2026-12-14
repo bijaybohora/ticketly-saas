@@ -144,6 +144,40 @@ export interface Booking {
   lines: BookingLine[];
 }
 
+/* ---------- admin ---------- */
+
+export interface CreateSectionRequest {
+  name: string;
+  rows: number;
+  seatsPerRow: number;
+  /** Optional short map label, unique per event. Default: initials of the name. */
+  code?: string;
+}
+
+export interface CreateTierRequest {
+  name: string;
+  priceCents: number;
+  /** FLAT layouts: size of the one plain seat grid. */
+  seats?: number;
+  /** AUDITORIUM / STADIUM layouts: at least one section. */
+  sections?: CreateSectionRequest[];
+  /** Optional seat label prefix for FLAT tiers ("VIP" -> VIP-01). Default: derived from the name. */
+  code?: string;
+}
+
+export interface CreateEventRequest {
+  name: string;
+  venue: string;
+  /** ISO 8601, must be in the future. */
+  startsAt: string;
+  category: EventCategory;
+  layout: VenueLayout;
+  /** Best seats first: the order here becomes Tier.sortOrder. */
+  tiers: CreateTierRequest[];
+  /** Optional URL-safe id. Default: slug of the name plus a short random suffix. */
+  id?: string;
+}
+
 /* ---------- errors ---------- */
 
 /**
@@ -154,6 +188,7 @@ export interface Booking {
  *   409 HOLD_EXISTS           the caller already holds seats for this event
  *   410 HOLD_EXPIRED          the 3 minute hold ran out before payment
  *   402 PAYMENT_FAILED        seats were released
+ *   409 EVENT_EXISTS          admin: an event with this id already exists
  */
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
@@ -164,6 +199,7 @@ export type ApiErrorCode =
   | 'SEATS_UNAVAILABLE'
   | 'HOLD_EXISTS'
   | 'HOLD_EXPIRED'
+  | 'EVENT_EXISTS'
   | 'PAYMENT_FAILED'
   | 'NETWORK_ERROR'
   | 'INTERNAL_ERROR';

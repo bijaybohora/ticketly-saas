@@ -1,3 +1,4 @@
+import { ApiError } from '../errors.ts'
 import { getCurrentUserId } from '../session.ts'
 import type { TicketApi } from '../types.ts'
 import { mockServer } from './mockServer.ts'
@@ -26,4 +27,9 @@ export const mockApi: TicketApi = {
     sleep(700).then(() => call(() => mockServer.payHold(getCurrentUserId(), eventId, req))),
   listBookings: () => call(() => mockServer.listBookings(getCurrentUserId())),
   getBooking: (bookingId) => call(() => mockServer.getBooking(getCurrentUserId(), bookingId)),
+  // The mock server only knows the fixture events. Building seats, sections and map shapes lives in the backend.
+  createEvent: () =>
+    call(() => {
+      throw new ApiError(400, { code: 'VALIDATION_ERROR', message: 'Creating events needs the real backend. Remove VITE_API_MODE=mock.' })
+    }),
 }

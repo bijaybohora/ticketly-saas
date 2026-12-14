@@ -298,6 +298,23 @@ Routes: `/` events, `/events/:id` seat map (`?section=` opens one section), `/ev
 
 There is no login. The header switcher stores Alice/Bob/Carol and the frontend sends it on every request as `x-user-id`. Bookings and holds belong to that id. Switching user shows that user's bookings and holds.
 
+### 5.4 Admin: create an event
+
+Open **http://localhost:5173/admin/events/new** (also linked from the page footer). **There is no login: this is a demo-only route** and `POST /api/admin/events` is unauthenticated. A real system would restrict it to an admin role and record who created the event.
+
+| Field                                  | Required | Notes                                                                                              |
+| -------------------------------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| Name, venue, start time                | yes      | Start time must be in the future (entered in local time, stored in UTC)                            |
+| Category, venue layout                 | yes      | `FLAT`, `AUDITORIUM` or `STADIUM`. The layout decides which seat map the UI draws                  |
+| Tiers (name, price in USD)             | yes      | 1 to 8 tiers, best seats first. The order becomes `sortOrder`                                      |
+| Seat count (`FLAT`)                    | yes      | 1 to 2000 seats per tier                                                                           |
+| Sections (`AUDITORIUM`/`STADIUM`)      | yes      | 1 to 12 per tier: name, rows (1 to 26), seats per row (1 to 40). Max 5000 seats per event          |
+| Event id, seat label prefix, map code  | optional | Defaults: slug of the name plus a short suffix, letters from the tier name, initials of the section name |
+
+Seats, section map positions (ring radii and angles) and ids are generated with the same conventions as the seed, in one transaction, and every seat starts `AVAILABLE`. The new event appears on the home page straight away and can be held and paid like any other.
+
+No new columns were added. Ideas for a fuller event model (description, banner image, doors time, time zone, DRAFT/PUBLISHED status, sale window, per-tier descriptions, audit fields) are listed as comments in `backend/prisma/schema.prisma` and `backend/src/services/admin.ts`.
+
 ---
 
 ## 6. Running the tests
@@ -369,6 +386,7 @@ Routes marked with a user need the header `x-user-id: alice` (letters, digits, `
 | `DELETE /events/:eventId/hold`                   | yes  | Release the caller's hold (204, idempotent)                                                                  |
 | `POST /events/:eventId/hold/pay`                 | yes  | Pay for the hold. Body `{ "idempotencyKey": "...", "simulateFailure": false }`                               |
 | `GET /bookings`, `GET /bookings/:id`             | yes  | The caller's bookings                                                                                        |
+| `POST /admin/events`                             | no   | **Demo only, no auth.** Create an event with tiers, sections and seats (see 5.4). Returns 201 and the event  |
 
 **Errors** always look like:
 
@@ -388,6 +406,7 @@ Routes marked with a user need the header `x-user-id: alice` (letters, digits, `
 | 404    | `EVENT_NOT_FOUND`, `SECTION_NOT_FOUND`, `BOOKING_NOT_FOUND`, `HOLD_NOT_FOUND` | Not found                                             |
 | 409    | `SEATS_UNAVAILABLE`                                                           | Someone else got a seat first (nothing was held)      |
 | 409    | `HOLD_EXISTS`                                                                 | The caller already holds seats for this event         |
+| 409    | `EVENT_EXISTS`                                                                | Admin: an event with this id already exists           |
 | 410    | `HOLD_EXPIRED`                                                                | The 3 minutes ran out before payment                  |
 | 402    | `PAYMENT_FAILED`                                                              | Simulated payment declined; seats were released       |
 

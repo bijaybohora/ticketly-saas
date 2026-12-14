@@ -55,4 +55,5 @@ export const httpApi: TicketApi = {
   payHold: (eventId, req) => request('POST', `/events/${eventId}/hold/pay`, req),
   listBookings: () => request('GET', '/bookings'),
   getBooking: (bookingId) => request('GET', `/bookings/${bookingId}`),
+  createEvent: (req) => request('POST', '/admin/events', req),
 }

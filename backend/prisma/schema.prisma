@@ -27,6 +27,17 @@ enum VenueLayout {
   STADIUM // pitch in the middle, rings of stands around it
 }
 
+// POSSIBLE ENHANCEMENTS (intentionally not implemented in this assessment; each needs a migration).
+// The admin "create event" form (POST /api/admin/events, see backend/src/services/admin.ts) writes
+// only the columns below, so the schema can grow without changing how booking works:
+//   Event:   description, imageUrl (banner), doorsOpenAt, timezone (IANA name, startsAt stays UTC),
+//            currency (ISO 4217, instead of the fixed USD), status DRAFT | PUBLISHED | CANCELLED,
+//            saleStartsAt / saleEndsAt, maxSeatsPerBooking, createdBy + updatedAt (audit),
+//            soft delete (deletedAt) instead of cascading deletes.
+//   Tier:    description (what is included), per-tier sale window, per-tier hold length.
+//   Section: wheelchair-accessible flag, explicit seat count per row for irregular blocks,
+//            a drawn polygon instead of the generated ring segment in `shape`.
+//   Seat:    admin-blocked / sponsor-reserved status so an event does not have to start fully AVAILABLE.
 model Event {
   id        String        @id @default(uuid())
   name      String
