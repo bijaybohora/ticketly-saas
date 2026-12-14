@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Event -> Tier (owns the price) -> Section (a block of seats on the venue map) -> Seat (owns its lock state).
+//
+// Prices are ALWAYS read from Tier.priceCents on the server; clients never send prices.
+// Ids of catalog rows (Event, Tier, Section, Seat) are readable strings set by the seed
+// (e.g. "cup", "cup-lb", "cup-lb:LN", "cup-lb:LN:A1") so URLs and tests are stable.
+// Rows created at runtime (Booking, BookingSeat) get uuids.
+
+enum EventCategory {
+  CONCERT
+  SPORTS
+  THEATRE
+}
+
+// Which seat map the UI draws. Chosen when the event is created.
+enum VenueLayout {
+  FLAT // one plain seat grid per tier
+  AUDITORIUM // stage at the top, sections fan out below it
+  STADIUM // pitch in the middle, rings of stands around it
+}
+
+model Event {
+  id        String        @id @default(uuid())
+  name      String
+  venue     String
+  startsAt  DateTime
+  category  EventCategory
+  layout    VenueLayout
+  createdAt DateTime      @default(now())
+  tiers     Tier[]
+  sections  Section[]
+  seats     Seat[]
+  bookings  Booking[]
+}
+
+model Tier {
+  id         String    @id @default(uuid())
+  eventId    String
+  name       String
+  priceCents Int // USD, integer cents
+  sortOrder  Int       @default(0) // 0 = best seats (closest to stage or pitch)
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  sections   Section[]
+  seats      Seat[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+// A block of seats. FLAT events have exactly one implicit section per tier (id "<tierId>:ALL",
+// rows / seatsPerRow / shape all null) so the seats endpoint works the same for every layout.
+model Section {
+  id          String @id @default(uuid())
+  eventId     String // denormalised so "does this section belong to this event" needs no join
+  tierId      String
+  code        String // short map label, e.g. "LN"
+  name        String // e.g. "Lower Bowl North"
+  rows        Int? // null for FLAT
+  seatsPerRow Int? // null for FLAT
+  // Position on the overview map (AUDITORIUM / STADIUM only):
+  // { innerRadius, outerRadius, startAngle, endAngle }, angles in degrees (0 = east, 90 = south).
+  // Pure presentation data; the booking logic never reads it.
+  shape       Json?
+  event       Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tier        Tier   @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  seats       Seat[]
+
+  @@unique([eventId, code])
+  @@index([eventId])
+  @@index([tierId])
+}
+
+enum SeatStatus {
+  AVAILABLE
+  HELD
+  BOOKED
+}
+
+// The seat row IS the lock: status + heldBy + holdExpiresAt.
+// A hold is a single conditional UPDATE (see seat service), so Postgres row locking
+// guarantees only one concurrent writer wins. An expired HELD seat counts as available (lazy expiry).
+// A migration adds CHECK constraints so impossible states cannot be written (see
+// `20261214120000_venue_layouts/migration.sql`).
+//
+// eventId and tierId are denormalised from the section on purpose: the hot queries ("hold these
+// seats", "my hold for this event", "price of these seats") then touch only the Seat table.
+model Seat {
+  id            String        @id @default(uuid())
+  eventId       String
+  tierId        String
+  sectionId     String
+  label         String // "LN-B5" in a sectioned venue, "VIP-07" in a flat one
+  row           String? // "A", "B"... null for FLAT
+  number        Int // seat number within the row (FLAT: within the tier)
+  status        SeatStatus    @default(AVAILABLE)
+  heldBy        String? // mock user id. Kept after BOOKED so "my seats" can be answered
+  holdExpiresAt DateTime?
+  event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tier          Tier          @relation(fields: [tierId], references: [id], onDelete: Cascade)
+  section       Section       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  bookingSeats  BookingSeat[]
+
+  @@unique([eventId, label])
+  @@index([sectionId, status]) // availability counts and the seat list of one section
+  @@index([eventId, heldBy]) // "does this user already hold seats for this event"
+  @@index([status, holdExpiresAt])
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  userId         String
+  eventId        String
+  idempotencyKey String
+  totalCents     Int
+  createdAt      DateTime      @default(now())
+  event          Event         @relation(fields: [eventId], references: [id])
+  seats          BookingSeat[]
+
+  // Same user + same key = same booking (retry / double-click safe).
+  @@unique([userId, idempotencyKey])
+  @@index([userId, createdAt])
+}
+
+model BookingSeat {
+  id         String  @id @default(uuid())
+  bookingId  String
+  // UNIQUE = a seat can be in at most one booking, enforced by the database itself. This is the last
+  // line of defence against double booking: the hold/pay code is supposed to make it unreachable,
+  // and this constraint makes sure a bug in that code fails loudly instead of selling a seat twice.
+  seatId     String  @unique
+  priceCents Int // price snapshot at purchase time
+  booking    Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat       Seat    @relation(fields: [seatId], references: [id])
+
+  @@index([bookingId])
+}
